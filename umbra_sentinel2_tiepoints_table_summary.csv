@@ -1,0 +1,11 @@
+﻿metric,value
+crs_easting_northing,EPSG:32611
+ref_sensor,Sentinel-2
+ref_gsd_m,10.0
+umbra_gsd_m,0.63
+n_tie_points,10
+average_offset_m,137.514
+median_offset_m,95.577
+rmse_m,164.288
+mean_east_shift_m_umbra_minus_ref,62.748
+mean_north_shift_m_umbra_minus_ref,17.605

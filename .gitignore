@@ -20,6 +20,12 @@
 # Local clone used as source/reference (not part of clean repo)
 csda-fire-product/
 
+# Optional local context (not required for tie-point tables)
+ca_state/
+ca_state.zip
+CA_State.*
+images/
+
 # Local envs
 .venv/
 venv/

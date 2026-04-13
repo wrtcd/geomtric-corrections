@@ -6,12 +6,32 @@ This repo contains only the materials needed for **geometric correction QA** foc
 - Manual **tie point** collection in QGIS and summary reporting
 - Umbra preprocessing outputs used for review slides
 
+## Progress — tie-point summaries (manual QA, EPSG:32611)
+
+| Pair | Tie points | Files |
+|------|------------|--------|
+| Umbra vs **Sentinel-2** | 10 | `umbra_sentinel2_tiepoints_table.md`, `.csv`, `_summary.csv` |
+| Umbra vs **Landsat** | 7 | `umbra_landsat_tiepoints_table.md`, `.csv`, `_summary.csv` |
+
+Shapefile pairs used for the tables (WGS84 lon/lat vertices → UTM 11N in the script):
+
+- Sentinel-2: `sentinel-2-points.shp` + `umbra-sentinel-2-tiepoints.shp`
+- Landsat: `landsat_points.shp` + `umbra-landsat-tiepoints.shp`
+
+Planet reference points (legacy / slides): `planetpoints_10restored.shp`, `umbrapoints_10restored.shp`.
+
+**GSD assumptions in the tables:** Sentinel-2 ≈ **10 m**, Landsat ≈ **30 m**, Umbra ≈ **0.63 m** (adjust flags below if your products differ).
+
 ## What's in here
 
 - `scripts/umbra/umbra_misalignment_report.py`: numeric misalignment report (phase correlation + edge NCC)
 - `scripts/umbra/apply_umbra_tie_points.py`: summarize manual QGIS tie points from CSV → Markdown
 - `scripts/umbra/umbra_slide_pipeline.py`: preprocessing pipeline (byte scale → hist eq → Lee filter → previews)
 - `scripts/umbra/umbra_slide_finalize.py`: final slide figure + simple change map from Lee-filtered CSI products
+- `scripts/read_shapefile_points.py`: dump point vertices from a `.shp` (stdlib)
+- `scripts/tiepoints_shapefile_to_table.py`: build Markdown + CSV tables from two Point shapefiles (lon/lat → UTM 11N)
+
+QGIS projects: `geometriccorrections.qgz`, `landsatcorrection.qgz`.
 
 ## How to run (QGIS Python)
 
@@ -37,5 +57,27 @@ python-qgis.bat "C:\path\to\repo\scripts\umbra\umbra_misalignment_report.py"
 
 ```bat
 python "scripts\umbra\apply_umbra_tie_points.py" --csv "path\to\tie_points_template.csv"
+```
+
+## Shapefile pairs → Markdown + CSV (Sentinel-2 / Landsat example)
+
+```bat
+python scripts\tiepoints_shapefile_to_table.py ^
+  --ref-shp sentinel-2-points.shp ^
+  --umbra-shp umbra-sentinel-2-tiepoints.shp ^
+  --ref-name "Sentinel-2" --ref-gsd-m 10 --umbra-gsd-m 0.63 ^
+  --out-md umbra_sentinel2_tiepoints_table.md ^
+  --out-csv umbra_sentinel2_tiepoints_table.csv
+```
+
+Landsat (7 points, 30 m reference GSD):
+
+```bat
+python scripts\tiepoints_shapefile_to_table.py ^
+  --ref-shp landsat_points.shp ^
+  --umbra-shp umbra-landsat-tiepoints.shp ^
+  --ref-name "Landsat" --ref-gsd-m 30 --umbra-gsd-m 0.63 ^
+  --out-md umbra_landsat_tiepoints_table.md ^
+  --out-csv umbra_landsat_tiepoints_table.csv
 ```
 

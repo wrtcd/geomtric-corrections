@@ -1,0 +1,11 @@
+﻿metric,value
+crs_easting_northing,EPSG:32611
+ref_sensor,Landsat
+ref_gsd_m,30.0
+umbra_gsd_m,0.63
+n_tie_points,7
+average_offset_m,156.611
+median_offset_m,73.603
+rmse_m,224.336
+mean_east_shift_m_umbra_minus_ref,125.056
+mean_north_shift_m_umbra_minus_ref,32.659
