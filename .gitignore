@@ -1,0 +1,26 @@
+# Large raster products / GIS artifacts
+*.tif
+*.tiff
+*.vrt
+*.aux.xml
+*.ovr
+*.tfw
+*.wld
+*.qgz~
+*.qgs~
+*.gpkg-wal
+*.gpkg-shm
+*.swp
+
+# Outputs / work folders
+**/slide_outputs/**
+**/misalignment/work/**
+**/__pycache__/**
+
+# Local clone used as source/reference (not part of clean repo)
+csda-fire-product/
+
+# Local envs
+.venv/
+venv/
+
