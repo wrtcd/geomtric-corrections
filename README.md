@@ -12,15 +12,17 @@ This repo contains only the materials needed for **geometric correction QA** foc
 |------|------------|--------|
 | Umbra vs **Sentinel-2** | 10 | `umbra_sentinel2_tiepoints_table.md`, `.csv`, `_summary.csv` |
 | Umbra vs **Landsat** | 7 | `umbra_landsat_tiepoints_table.md`, `.csv`, `_summary.csv` |
+| Umbra vs **Sentinel-1 (SAR)** | 5 | `umbra_sentinel1_tiepoints_table.md`, `.csv`, `_summary.csv` |
 
 Shapefile pairs used for the tables (WGS84 lon/lat vertices → UTM 11N in the script):
 
 - Sentinel-2: `sentinel-2-points.shp` + `umbra-sentinel-2-tiepoints.shp`
 - Landsat: `landsat_points.shp` + `umbra-landsat-tiepoints.shp`
+- Sentinel-1: `sentinel-1-points.shp` + `umbra-sentinel-1-tiepoints.shp`
 
 Planet reference points (legacy / slides): `planetpoints_10restored.shp`, `umbrapoints_10restored.shp`.
 
-**GSD assumptions in the tables:** Sentinel-2 ≈ **10 m**, Landsat ≈ **30 m**, Umbra ≈ **0.63 m** (adjust flags below if your products differ).
+**GSD assumptions in the tables:** Sentinel-2 ≈ **10 m**, Landsat ≈ **30 m**, Sentinel-1 (terrain-corrected IW GRD) ≈ **10 m**, Umbra ≈ **0.63 m** (adjust flags below if your products differ).
 
 ## What's in here
 
@@ -79,5 +81,16 @@ python scripts\tiepoints_shapefile_to_table.py ^
   --ref-name "Landsat" --ref-gsd-m 30 --umbra-gsd-m 0.63 ^
   --out-md umbra_landsat_tiepoints_table.md ^
   --out-csv umbra_landsat_tiepoints_table.csv
+```
+
+Sentinel-1 (5 points, 10 m reference GSD — match your SNAP terrain-corrected pixel spacing):
+
+```bat
+python scripts\tiepoints_shapefile_to_table.py ^
+  --ref-shp sentinel-1-points.shp ^
+  --umbra-shp umbra-sentinel-1-tiepoints.shp ^
+  --ref-name "Sentinel-1" --ref-gsd-m 10 --umbra-gsd-m 0.63 ^
+  --out-md umbra_sentinel1_tiepoints_table.md ^
+  --out-csv umbra_sentinel1_tiepoints_table.csv
 ```
 

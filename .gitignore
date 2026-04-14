@@ -17,6 +17,9 @@
 **/misalignment/work/**
 **/__pycache__/**
 
+# Local SAR / Sentinel-1 downloads and SNAP outputs (large; keep out of git)
+SAR/
+
 # Local clone used as source/reference (not part of clean repo)
 csda-fire-product/
 
