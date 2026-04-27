@@ -16,6 +16,93 @@ import struct
 import sys
 
 
+def _dbf_field_layout(dbf_path, field_name="id"):
+    """
+    Parse dBase III/IV .dbf: return (n_records, record_length, header_len,
+    offset_of_field_in_record, field_length) for a numeric/char field, or None.
+    """
+    with open(dbf_path, "rb") as f:
+        d = f.read()
+    if len(d) < 32 or d[0] not in (0x03, 0x83):
+        return None
+    nrec = struct.unpack_from("<I", d, 4)[0]
+    hlen = struct.unpack_from("<H", d, 8)[0]
+    reclen = struct.unpack_from("<H", d, 10)[0]
+    if hlen < 32 or nrec < 0 or reclen < 1:
+        return None
+    i = 32
+    off = 1  # byte 0 = deletion flag
+    name_sought = str(field_name).lower()
+    while i < hlen - 1 and d[i] != 0x0D:
+        raw_name = d[i : i + 11]
+        name = raw_name.split(b"\x00")[0].decode("ascii", errors="ignore").strip()
+        ftype = chr(d[i + 11]) if i + 11 < len(d) else "?"
+        flen = d[i + 16] if i + 16 < len(d) else 0
+        if name.lower() == name_sought and ftype in "NF":
+            return (nrec, reclen, hlen, off, int(flen))
+        off += int(flen)
+        i += 32
+    return None
+
+
+def read_dbf_field_values(dbf_path, field_name="id"):
+    """Return a list of values in shapefile record order (one .dbf row per .shp point)."""
+    lo = _dbf_field_layout(dbf_path, field_name=field_name)
+    if not lo:
+        return None
+    nrec, reclen, hlen, foff, flen = lo
+    with open(dbf_path, "rb") as f:
+        d = f.read()
+    out = []
+    p = hlen
+    for _ in range(nrec):
+        if p + reclen > len(d):
+            break
+        if d[p] in (0x2A,):  # '*' deleted
+            out.append(None)
+        else:
+            chunk = d[p + foff : p + foff + flen]
+            s = chunk.decode("ascii", errors="ignore").strip()
+            if not s or s == "-":
+                out.append(None)
+            else:
+                try:
+                    v = int(float(s))
+                except ValueError:
+                    v = s
+                out.append(v)
+        p += reclen
+    if len(out) != nrec:
+        return None
+    return out
+
+
+def sort_points_by_field(shp_path, points, field_name="id"):
+    """
+    Reorder (lon, lat) pairs using the .dbf of the same basename as shp.
+    Returns (reordered_points, list_of_ids) if successful, (original_points, None) if
+    the field is missing, counts mismatch, or values are not all integer ids.
+    """
+    if not shp_path.lower().endswith(".shp"):
+        return points, None
+    dbf_path = shp_path[:-4] + ".dbf"
+    if not os.path.isfile(dbf_path):
+        return points, None
+    vals = read_dbf_field_values(dbf_path, field_name=field_name)
+    if not vals or len(vals) != len(points):
+        return points, None
+    if any(v is None for v in vals) or not all(isinstance(v, int) for v in vals):
+        return points, None
+    pairs = list(zip(points, vals))
+    try:
+        pairs.sort(key=lambda t: t[1])
+    except TypeError:
+        return points, None
+    o_pts = [p[0] for p in pairs]
+    o_ids = [p[1] for p in pairs]
+    return o_pts, o_ids
+
+
 def read_points(shp_path):
     with open(shp_path, "rb") as f:
         f.seek(32)
@@ -97,11 +184,35 @@ def main():
     ap.add_argument("--ref-name", default="Sentinel-2")
     ap.add_argument("--ref-gsd-m", type=float, default=10.0)
     ap.add_argument("--umbra-gsd-m", type=float, default=0.63)
+    ap.add_argument(
+        "--sort-by",
+        default="id",
+        choices=["row", "id"],
+        help="Pairing: 'row' = record order in .shp; 'id' = sort by numeric .dbf field "
+        "(default: id — same basename as .shp). Use 'row' for shapefiles with no id field.",
+    )
+    ap.add_argument(
+        "--id-field",
+        default="id",
+        help="dBase field name when --sort-by id (default: id).",
+    )
     ap.add_argument("--out-md", default="-")
     ap.add_argument(
         "--out-csv",
         default="",
         help="Write per-tie-point table as UTF-8 CSV (Excel-friendly).",
+    )
+    ap.add_argument(
+        "--summary-csv",
+        default="",
+        help="Write summary metrics CSV to this path. If set, the default "
+        "<out-csv>_summary.csv is not written. If --out-csv is set and this is "
+        "omitted, summary still goes to <out-csv>_summary.csv unless --no-summary-csv.",
+    )
+    ap.add_argument(
+        "--no-summary-csv",
+        action="store_true",
+        help="With --out-csv, skip writing any summary CSV.",
     )
     args = ap.parse_args()
 
@@ -114,6 +225,36 @@ def main():
             file=sys.stderr,
         )
         return 2
+
+    if args.sort_by == "id":
+        r_sort, r_ids = sort_points_by_field(
+            args.ref_shp, ref_pts, field_name=args.id_field
+        )
+        u_sort, u_ids = sort_points_by_field(
+            args.umbra_shp, umb_pts, field_name=args.id_field
+        )
+        if r_ids is not None and u_ids is not None:
+            if r_ids != u_ids:
+                print(
+                    "ERROR: %r values differ: ref %r vs other %r"
+                    % (args.id_field, r_ids, u_ids),
+                    file=sys.stderr,
+                )
+                return 2
+            ref_pts, umb_pts = r_sort, u_sort
+        elif r_ids is None and u_ids is None:
+            print(
+                "NOTE: no integer %r in one or both .dbf; using .shp record order."
+                % (args.id_field,),
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "ERROR: %r only in one .dbf; add field to both or use --sort-by row"
+                % (args.id_field,),
+                file=sys.stderr,
+            )
+            return 2
 
     rows = []
     for i, ((lon_r, lat_r), (lon_u, lat_u)) in enumerate(zip(ref_pts, umb_pts), 1):
@@ -261,22 +402,26 @@ def main():
                 )
         print("Wrote", args.out_csv)
 
-        base, ext = os.path.splitext(args.out_csv)
-        summary_path = base + "_summary" + (ext or ".csv")
-        with open(summary_path, "w", encoding="utf-8-sig", newline="") as f:
-            w = csv.writer(f, lineterminator="\n")
-            w.writerow(["metric", "value"])
-            w.writerow(["crs_easting_northing", "EPSG:32611"])
-            w.writerow(["ref_sensor", args.ref_name])
-            w.writerow(["ref_gsd_m", args.ref_gsd_m])
-            w.writerow(["umbra_gsd_m", args.umbra_gsd_m])
-            w.writerow(["n_tie_points", len(rows)])
-            w.writerow(["average_offset_m", round(mean_dist, 3)])
-            w.writerow(["median_offset_m", round(med_dist, 3)])
-            w.writerow(["rmse_m", round(rmse, 3)])
-            w.writerow(["mean_east_shift_m_umbra_minus_ref", round(mean_de, 3)])
-            w.writerow(["mean_north_shift_m_umbra_minus_ref", round(mean_dn, 3)])
-        print("Wrote", summary_path)
+        if not args.no_summary_csv:
+            if args.summary_csv:
+                summary_path = args.summary_csv
+            else:
+                base, ext = os.path.splitext(args.out_csv)
+                summary_path = base + "_summary" + (ext or ".csv")
+            with open(summary_path, "w", encoding="utf-8-sig", newline="") as f:
+                w = csv.writer(f, lineterminator="\n")
+                w.writerow(["metric", "value"])
+                w.writerow(["crs_easting_northing", "EPSG:32611"])
+                w.writerow(["ref_sensor", args.ref_name])
+                w.writerow(["ref_gsd_m", args.ref_gsd_m])
+                w.writerow(["umbra_gsd_m", args.umbra_gsd_m])
+                w.writerow(["n_tie_points", len(rows)])
+                w.writerow(["average_offset_m", round(mean_dist, 3)])
+                w.writerow(["median_offset_m", round(med_dist, 3)])
+                w.writerow(["rmse_m", round(rmse, 3)])
+                w.writerow(["mean_east_shift_m_umbra_minus_ref", round(mean_de, 3)])
+                w.writerow(["mean_north_shift_m_umbra_minus_ref", round(mean_dn, 3)])
+            print("Wrote", summary_path)
 
     return 0
 

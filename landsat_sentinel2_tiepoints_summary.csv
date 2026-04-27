@@ -1,0 +1,22 @@
+metric,value
+crs_easting_northing,EPSG:32611
+sentinel2_image_date,2025-01-12 (Palisades overlap)
+landsat_image_date,2025-01-14 (Landsat, same overlap)
+pairing,sort_by_dbf_id_1_10
+landsat_shapefile,landsat-sentinel-2-tiepoints.shp
+sentinel2_shapefile,sentinel-2-landsat-tiepoints.shp
+landsat_gsd_m,30.0
+sentinel2_gsd_m,10.0
+n_tie_points,10
+average_offset_m,7.612
+approx_px_sentinel2_avg_offset,0.761
+approx_px_landsat_avg_offset,0.254
+median_offset_m,7.547
+approx_px_sentinel2_median_offset,0.755
+approx_px_landsat_median_offset,0.252
+rmse_m,8.493
+approx_px_sentinel2_rmse,0.849
+approx_px_landsat_rmse,0.283
+mean_east_shift_m_landsat_minus_s2,-3.516
+mean_north_shift_m_landsat_minus_s2,1.333
+shift_convention,East_north__Landsat_minus_Sentinel-2
