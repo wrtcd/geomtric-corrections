@@ -6,6 +6,30 @@ This repo contains only the materials needed for **geometric correction QA** foc
 - Manual **tie point** collection in QGIS and summary reporting
 - Umbra preprocessing outputs used for review slides
 
+## Sentinel-2 vs Landsat — geometric co-registration (same grid)
+
+To **align** a Sentinel-2 stack with a Landsat stack (or the reverse), one image is **warped to the other’s** pixel grid: same **CRS, extent, and resolution** as the *reference* GeoTIFF. This is the usual “geometric correction” step before spectral comparison (still use a radiometric model separately).
+
+**Prereq:** `py -3 -m pip install -r requirements-s2-landsat.txt` (or use an environment with **rasterio** + **GDAL**; QGIS can supply GDAL).
+
+1. **Export** each as a **GeoTIFF/COG** in the same area (L2 surface reflectance or a quick RGB is fine), projected (e.g. **EPSG:32611** to match the tie-point work in this repo). Use **Landsat 30 m** as the reference to compare at native Landsat GSD, or **Sentinel-2 10 m** as the reference to compare at 10 m (Landsat will be upsampled).
+
+2. **Run:**
+
+```bat
+cd /d "C:\Users\aeaturu\Desktop\WORK April 2026\geometric corrections"
+py -3 -m pip install -r requirements-s2-landsat.txt
+py -3 scripts\s2_landsat_coregister.py -r "path\landsat_utm.tif" -s "path\sentinel2_utm.tif" -o "s2_warped_to_landsat_grid.tif" --report-shift
+```
+
+- **Reference (`-r`):** grid you want to *match* (e.g. Landsat 30 m).
+- **Source (`-s`):** file that is *reprojected* into that grid (e.g. Sentinel-2 10 m → resampled to 30 m in the same footprint).
+- **`--report-shift`:** optional phase-correlation on band 1 (residual sub-pixel offset diagnostic after warp).
+
+3. If either input is in **WGS84** and the other in UTM, still works: **rasterio** reprojects; for consistency, reproject both to **one CRS** in QGIS first, or set the reference to the UTM file you use everywhere else in this project.
+
+Umbra-focused automated paths (Landsat/Sentinel clips under a `work\` tree) are still in `scripts/umbra/umbra_misalignment_report.py`; the script above is **directly S2–Landsat** without Umbra in the path.
+
 ## Progress — tie-point summaries (manual QA, EPSG:32611)
 
 | Pair | Tie points | Files |
